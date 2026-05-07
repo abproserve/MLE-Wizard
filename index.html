@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amazon Business | MLE Wizard</title>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #232F3E; background: #F5F5F5; min-width: 768px; }
+    .wizard-header { background: #232F3E; color: #FFF; padding: 14px 24px; display: flex; align-items: center; gap: 12px; }
+    .wizard-header .brand { font-size: 18px; font-weight: 700; color: #E47911; }
+    .wizard-header .brand span { color: #FFF; font-weight: 400; }
+    .progress-bar { background: #FFF; border-bottom: 1px solid #DDD; padding: 12px 24px; display: flex; align-items: center; gap: 0; overflow-x: auto; }
+    .progress-step { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 10px; border-radius: 4px; font-size: 13px; cursor: default; min-height: 44px; min-width: 44px; justify-content: center; user-select: none; }
+    .progress-step.completed { color: #067D62; cursor: pointer; }
+    .progress-step.completed:hover { background: #E8F5E9; }
+    .progress-step.current { color: #E47911; font-weight: 600; }
+    .progress-step.future { color: #999; }
+    .progress-connector { width: 24px; height: 2px; background: #DDD; flex-shrink: 0; }
+    .progress-connector.done { background: #067D62; }
+    .wizard-content { max-width: 960px; margin: 24px auto; padding: 0 24px; }
+    .step-card { background: #FFF; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 32px; }
+    .step-card h2 { font-size: 22px; margin-bottom: 8px; color: #232F3E; }
+    .step-card .desc { color: #555; margin-bottom: 24px; font-size: 14px; }
+    .form-group { margin-bottom: 18px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 14px; }
+    .form-group label .req { color: #D13212; margin-left: 2px; }
+    .form-group input[type="text"], .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #CCC; border-radius: 4px; font-size: 14px; min-height: 44px; transition: border-color 0.2s; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: #E47911; box-shadow: 0 0 0 2px rgba(228,121,17,0.15); }
+    .form-group .err { color: #D13212; font-size: 13px; margin-top: 4px; display: none; }
+    .form-group.has-error input { border-color: #D13212; }
+    .form-group.has-error .err { display: block; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 10px 24px; border: none; border-radius: 4px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    .btn-primary { background: #E47911; color: #FFF; }
+    .btn-primary:hover { background: #C76A0E; }
+    .btn-primary:disabled { background: #E4791180; cursor: not-allowed; }
+    .btn-secondary { background: #E0E0E0; color: #232F3E; }
+    .btn-secondary:hover { background: #D0D0D0; }
+    .btn-sm { min-height: 36px; padding: 6px 16px; font-size: 13px; }
+    .wizard-footer { max-width: 960px; margin: 0 auto 32px; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .upload-zone { border: 2px dashed #CCC; border-radius: 8px; padding: 40px 24px; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #E47911; background: #FFF9F0; }
+    .upload-zone .icon { font-size: 36px; margin-bottom: 8px; }
+    .upload-zone .label { font-weight: 600; font-size: 15px; }
+    .upload-zone .hint { color: #888; font-size: 13px; margin-top: 4px; }
+    .upload-zone.has-file { border-color: #067D62; background: #E8F5E9; }
+    .le-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    .le-table th { background: #232F3E; color: #FFF; padding: 8px 10px; text-align: left; }
+    .le-table td { padding: 8px 10px; border-bottom: 1px solid #EEE; }
+    .le-table tr:hover { background: #F9F9F9; }
+    .output-box { background: #F9F9F9; border: 1px solid #E0E0E0; border-radius: 6px; padding: 16px; font-family: monospace; font-size: 13px; white-space: pre-wrap; line-height: 1.6; position: relative; min-height: 80px; }
+    .copy-btn { position: absolute; top: 8px; right: 8px; background: #E47911; color: #FFF; border: none; border-radius: 4px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .copy-btn:hover { background: #C76A0E; }
+    .success-banner { background: #E8F5E9; border: 1px solid #A5D6A7; border-radius: 6px; padding: 14px 18px; margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
+    .success-banner .icon { font-size: 22px; }
+    @media (max-width: 960px) { .wizard-content, .wizard-footer { padding: 0 16px; } .step-card { padding: 24px; } }
+  </style>
+</head>
+<body>
+<header class="wizard-header"><div class="brand">Amazon Business <span>| MLE Wizard</span></div></header>
+<nav class="progress-bar" id="progressBar"></nav>
+<main class="wizard-content"><div class="step-card" id="stepContent"></div></main>
+<footer class="wizard-footer">
+  <button class="btn btn-secondary" id="btnBack" onclick="goBack()">&#8592; Back</button>
+  <button class="btn btn-primary" id="btnNext" onclick="goNext()">Next &#8594;</button>
+</footer>
+<script>
+var state = { step: 0, aeAlias: "", fileName: "", leData: [], adminEmails: [], allSameLOC: true, commonLOC: "", commonAutoIncrease: "", paymentTerms: "", batches: [] };
+var STEPS = [{ id: "input", label: "Details" }, { id: "review", label: "Review" }, { id: "output", label: "Output" }];
+var BATCH_SIZE = 45;
+
+function goNext() {
+  if (state.step === 0 && !validateInput()) return;
+  if (state.step === 1) buildBatches();
+  if (state.step < STEPS.length - 1) state.step++;
+  render();
+}
+function goBack() { if (state.step > 0) state.step--; render(); }
+function render() {
+  renderProgress(); renderStep();
+  document.getElementById("btnBack").disabled = state.step === 0;
+  var b = document.getElementById("btnNext");
+  b.textContent = state.step === 1 ? "Generate \u2192" : state.step === 2 ? "Start Over \u21BA" : "Next \u2192";
+  if (state.step === 2) b.onclick = function() { state.step = 0; state.leData = []; state.fileName = ""; state.batches = []; render(); };
+  else b.onclick = goNext;
+}
+function renderProgress() {
+  var bar = document.getElementById("progressBar"); bar.innerHTML = "";
+  STEPS.forEach(function(s, i) {
+    if (i > 0) { var c = document.createElement("div"); c.className = "progress-connector" + (i <= state.step ? " done" : ""); bar.appendChild(c); }
+    var el = document.createElement("div");
+    el.className = "progress-step " + (i < state.step ? "completed" : i === state.step ? "current" : "future");
+    el.textContent = (i < state.step ? "\u2713 " : i === state.step ? "\u25CF " : "\u25CB ") + s.label;
+    if (i < state.step) el.onclick = (function(idx) { return function() { state.step = idx; render(); }; })(i);
+    bar.appendChild(el);
+  });
+}
+
+function renderInput(el) {
+  el.innerHTML = '<h2>MLE Request Details</h2><p class="desc">Enter the AE alias and upload the MLE Request Form received from the sales team.</p>' +
+    '<div class="form-group" id="fg-alias"><label>AE Alias <span class="req">*</span></label>' +
+    '<input type="text" id="inp-alias" placeholder="e.g. johndoe" value="' + state.aeAlias + '">' +
+    '<div class="err" id="err-alias">AE alias is required</div></div>' +
+    '<div class="form-group"><label>Upload MLE Request Form <span class="req">*</span></label>' +
+    '<div class="upload-zone ' + (state.fileName ? "has-file" : "") + '" id="dropZone" onclick="document.getElementById(\'fileInput\').click()">' +
+    '<div class="icon">' + (state.fileName ? "\u2705" : "\uD83D\uDCC1") + '</div>' +
+    '<div class="label">' + (state.fileName || "Click or drag & drop your MLE Request Form") + '</div>' +
+    '<div class="hint">.xlsx or .xls \u2014 the file from the sales team</div></div>' +
+    '<input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">' +
+    '<div class="err" id="err-file" style="' + (state.fileName ? "display:none" : "") + '">Please upload the MLE Request Form</div></div>' +
+    (state.leData.length ? renderPreviewTable() : "");
+  document.getElementById("fileInput").addEventListener("change", function(e) { if (e.target.files[0]) parseMLEFile(e.target.files[0]); });
+  var dz = document.getElementById("dropZone");
+  dz.addEventListener("dragover", function(e) { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", function() { dz.classList.remove("dragover"); });
+  dz.addEventListener("drop", function(e) { e.preventDefault(); dz.classList.remove("dragover"); if (e.dataTransfer.files[0]) parseMLEFile(e.dataTransfer.files[0]); });
+}
+
+function renderPreviewTable() {
+  var rows = state.leData.map(function(le, i) {
+    return "<tr><td>" + (i+1) + "</td><td>" + le.name + "</td><td>" + le.email + "</td><td>$" + Number(le.loc).toLocaleString() + "</td><td>" + (le.paymentTerms ? "Net " + le.paymentTerms : "—") + "</td><td>" + le.autoIncrease + "</td><td>" + le.marketplace + "</td></tr>";
+  }).join("");
+  return '<div style="margin-top:18px;"><h3 style="font-size:15px;margin-bottom:6px;">\uD83D\uDCCB Parsed ' + state.leData.length + ' Legal Entit' + (state.leData.length === 1 ? "y" : "ies") + '</h3>' +
+    '<div style="overflow-x:auto;"><table class="le-table"><thead><tr><th>#</th><th>Legal Entity Name</th><th>Admin Email</th><th>LOC</th><th>Net Terms</th><th>Auto Increase</th><th>Marketplace</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+}
+
+function parseMLEFile(file) {
+  state.fileName = file.name;
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      var data = new Uint8Array(ev.target.result);
+      var wb = XLSX.read(data, { type: "array" });
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      var headerIdx = -1, colMap = {};
+      for (var r = 0; r < Math.min(rows.length, 10); r++) {
+        var row = rows[r].map(function(c) { return String(c).trim().toLowerCase(); });
+        var leIdx = row.findIndex(function(c) { return c.includes("legal entity") || c.includes("le name") || c.includes("(le)"); });
+        if (leIdx >= 0) {
+          headerIdx = r;
+          row.forEach(function(cell, ci) {
+            if (cell.includes("legal entity") || cell.includes("le name") || cell.includes("(le)")) colMap.name = ci;
+            else if (cell.includes("admin email") || cell.includes("email address")) colMap.email = ci;
+            else if (cell.includes("line of credit")) colMap.loc = ci;
+            else if (cell.includes("net payment") || cell.includes("net pay")) colMap.paymentTerms = ci;
+            else if (cell.includes("auto increase") || cell.includes("eligible to auto")) colMap.autoIncrease = ci;
+            else if (cell.includes("marketplace")) colMap.marketplace = ci;
+            else if (cell.includes("pbi")) colMap.pbi = ci;
+          });
+          if (colMap.loc === undefined) {
+            row.forEach(function(cell, ci) {
+              if (ci !== colMap.name && ci !== colMap.email && ci !== colMap.autoIncrease && (cell.includes("credit") || cell === "loc" || cell.includes("loc amount"))) colMap.loc = ci;
+            });
+          }
+          if (colMap.autoIncrease === undefined) {
+            row.forEach(function(cell, ci) {
+              if (ci !== colMap.loc && (cell.includes("auto increase") || cell.includes("eligible"))) colMap.autoIncrease = ci;
+            });
+          }
+          console.log("Header row:", r, "Column map:", JSON.stringify(colMap));
+          break;
+        }
+      }
+      if (headerIdx < 0) { alert("Could not find the header row. Make sure the file has a column containing 'Legal Entity', 'LE Name', or '(LE)' in the header."); return; }
+      var IGNORED_PATTERNS = [
+        /^\*+/,
+        /maximum\s+of\s+\d+\s+mle/i,
+        /admin email address on/i,
+        /abps-admin\+/i,
+        /proserve is unable/i,
+        /proserve needs to assign/i,
+        /sales alias/i,
+        /sales will be tagged/i,
+        /sim can take/i,
+        /escalation.*reach out/i,
+        /if pbi is not part/i,
+        /requestor needs to open sim/i,
+        /upgraded to business account/i,
+        /inherit access to all le/i,
+        /going to be desactivated/i,
+        /provide alternative/i,
+        /^note:/i
+      ];
+      function isInstructionalText(val) {
+        var lower = val.toLowerCase();
+        return IGNORED_PATTERNS.some(function(pat) { return pat.test(val); });
+      }
+      var entries = [], emails = new Set();
+      for (var r2 = headerIdx + 1; r2 < rows.length; r2++) {
+        var dr = rows[r2];
+        var name = String(dr[colMap.name] || "").trim();
+        if (!name || isInstructionalText(name)) continue;
+        var rawEmail = String(dr[colMap.email] || "").trim();
+        var email = rawEmail.replace(/\*+/g, " ").replace(/\s+/g, " ").trim().replace(/\band\b/gi, ",").replace(/;/g, ",").split(",").map(function(e) { return e.trim(); }).filter(Boolean).join(", ");
+        var loc = String(dr[colMap.loc] || "").trim().replace(/[^0-9.]/g, "");
+        var autoInc = String(dr[colMap.autoIncrease] || "").trim();
+        var mkt = String(dr[colMap.marketplace] || "US").trim();
+        var pbi = String(dr[colMap.pbi] || "").trim();
+        var rawPt = colMap.paymentTerms !== undefined ? String(dr[colMap.paymentTerms] || "").trim() : "";
+        var pt = rawPt.replace(/net\s*/gi, "").trim();
+        entries.push({ name: name, email: email, loc: loc || "0", autoIncrease: autoInc.toLowerCase().startsWith("y") ? "Yes" : "No", marketplace: mkt, pbi: pbi, paymentTerms: pt });
+        if (email) email.split(",").forEach(function(e) { var t = e.trim(); if (t) emails.add(t); });
+      }
+      if (entries.length === 0) { alert("No legal entities found in the file."); return; }
+      state.leData = entries;
+      state.adminEmails = Array.from(emails);
+      var locs = Array.from(new Set(entries.map(function(e) { return e.loc; })));
+      state.allSameLOC = locs.length === 1;
+      state.commonLOC = state.allSameLOC ? locs[0] : "";
+      var autoIncs = Array.from(new Set(entries.map(function(e) { return e.autoIncrease; })));
+      state.commonAutoIncrease = autoIncs.length === 1 ? autoIncs[0] : "Mixed";
+      render();
+    } catch (ex) { alert("Error reading file: " + ex.message); console.error(ex); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function validateInput() {
+  var valid = true;
+  var alias = document.getElementById("inp-alias").value.trim();
+  var fg = document.getElementById("fg-alias");
+  if (!alias) { fg.classList.add("has-error"); valid = false; } else { fg.classList.remove("has-error"); state.aeAlias = alias; }
+  if (!state.leData.length) { document.getElementById("err-file").style.display = "block"; valid = false; }
+  return valid;
+}
+
+function renderReview(el) {
+  var leList = state.leData.map(function(le) { return le.name; }).join(", ");
+  var emailList = state.adminEmails.join(", ");
+  var locInfo = state.allSameLOC ? '<div style="margin-bottom:10px;"><strong>LOC:</strong> $' + Number(state.commonLOC).toLocaleString() + '</div>' : '<div style="margin-bottom:10px;"><strong>LOC:</strong> Multiple (see table)</div>';
+  el.innerHTML = '<h2>Review MLE Request</h2><p class="desc">Confirm the details below before generating the output files.</p>' +
+    '<div style="background:#F9F9F9;border:1px solid #E0E0E0;border-radius:6px;padding:18px;margin-bottom:18px;">' +
+    '<div style="margin-bottom:10px;"><strong>AE Alias:</strong> @' + state.aeAlias + '</div>' +
+    '<div style="margin-bottom:10px;"><strong>Admin Email(s):</strong> ' + emailList + '</div>' +
+    '<div style="margin-bottom:10px;"><strong>Legal Entities (' + state.leData.length + '):</strong> ' + leList + '</div>' +
+    locInfo +
+    '<div style="margin-bottom:10px;"><strong>Auto Increase LOC:</strong> ' + state.commonAutoIncrease + '</div></div>' +
+    renderPreviewTable();
+}
+
+function buildBatches() {
+  // Step 1: Group LEs by admin email
+  var emailGroups = {};
+  state.leData.forEach(function(le) {
+    var key = le.email || "unknown";
+    if (!emailGroups[key]) emailGroups[key] = [];
+    emailGroups[key].push(le);
+  });
+  var emails = Object.keys(emailGroups);
+  var batches = [];
+
+  // Step 2: For each email group, chunk into batches of BATCH_SIZE
+  emails.forEach(function(email) {
+    var group = emailGroups[email];
+    for (var i = 0; i < group.length; i += BATCH_SIZE) {
+      var chunk = group.slice(i, i + BATCH_SIZE);
+      var leNames = chunk.map(function(le) { return le.name; }).join(", ");
+      var autoIncs = Array.from(new Set(chunk.map(function(e) { return e.autoIncrease; })));
+      var autoLabel = autoIncs.length === 1 ? autoIncs[0].toUpperCase() : "See individual LEs";
+      var pts = Array.from(new Set(chunk.map(function(e) { return e.paymentTerms; }).filter(Boolean)));
+      var lines = [];
+      lines.push("LE('s) Created: " + leNames);
+      lines.push("");
+      chunk.forEach(function(le) {
+        lines.push("   " + le.name + " --  Requested ($) LOC: $" + Number(le.loc).toLocaleString());
+      });
+      if (pts.length > 0) lines.push("   Net " + pts[0] + " Payment Terms");
+      lines.push("   Eligible for auto increase LOC? " + autoLabel);
+      lines.push("   Please follow up with @" + state.aeAlias + " if any other additional details are required");
+      batches.push({ data: chunk, simText: lines.join("\n"), batchNum: batches.length + 1, adminEmail: email });
+    }
+  });
+  state.batches = batches;
+}
+
+function renderOutput(el) {
+  var totalBatches = state.batches.length;
+  var multiEmail = state.adminEmails.length > 1;
+  var html = '<div class="success-banner"><div class="icon">\uD83C\uDF89</div><div><strong>MLE Request Ready</strong> \u2014 ';
+  if (totalBatches > 1) html += totalBatches + ' batches generated' + (multiEmail ? ' (split by admin email)' : '') + '. Download each file and copy each SIM text.';
+  else html += 'Download the LE form and copy the SIM text below.';
+  html += '</div></div>';
+  html += '<div style="background:#F0F7FF;border:1px solid #B3D4FC;border-radius:6px;padding:14px 18px;margin-bottom:20px;font-size:14px;">' +
+    '<div style="margin-bottom:6px;display:flex;align-items:center;gap:8px;"><strong>Admin Email(s):</strong> <span id="adminEmailVal">' + state.adminEmails.join(", ") + '</span> <button class="btn btn-sm" onclick="copyField(\'adminEmailVal\')" style="padding:3px 10px;font-size:11px;min-height:28px;background:#E47911;color:#fff;border:none;border-radius:4px;cursor:pointer;">📋 Copy</button></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;"><strong>AE:</strong> <span id="aeEmailVal">' + state.aeAlias + '@amazon.com</span> <button class="btn btn-sm" onclick="copyField(\'aeEmailVal\')" style="padding:3px 10px;font-size:11px;min-height:28px;background:#E47911;color:#fff;border:none;border-radius:4px;cursor:pointer;">📋 Copy</button></div></div>';
+  html += '<h2>Output</h2>';
+
+  state.batches.forEach(function(batch, idx) {
+    var batchLabel = totalBatches > 1 ? ' (Batch ' + batch.batchNum + ' of ' + totalBatches + ')' : '';
+    html += '<div style="' + (idx > 0 ? 'margin-top:32px;padding-top:24px;border-top:2px solid #E0E0E0;' : '') + '">';
+    if (totalBatches > 1) {
+      html += '<h3 style="font-size:17px;margin-bottom:4px;color:#E47911;">\uD83D\uDCE6 Batch ' + batch.batchNum + ' of ' + totalBatches + ' (' + batch.data.length + ' LEs)</h3>';
+      html += '<div style="color:#666;font-size:13px;margin-bottom:12px;">Admin: ' + batch.adminEmail + '</div>';
+    }
+    html += '<div style="margin-bottom:18px;"><h3 style="font-size:15px;margin-bottom:8px;">Download Populated LE Form' + batchLabel + '</h3>' +
+      '<p style="color:#666;font-size:13px;margin-bottom:10px;">AB LE Form with Legal Entity names pre-filled.</p>' +
+      '<button class="btn btn-primary" onclick="downloadLEFormBatch(' + idx + ')">\uD83D\uDCE5 Download AB LE Form' + batchLabel + '</button></div>';
+    html += '<div style="margin-bottom:12px;"><h3 style="font-size:15px;margin-bottom:8px;">SIM Ticket Text' + batchLabel + '</h3>' +
+      '<p style="color:#666;font-size:13px;margin-bottom:10px;">Copy and paste this into the SIM ticket.</p>' +
+      '<div class="output-box" id="simOutput' + idx + '"><button class="copy-btn" onclick="copySIMBatch(' + idx + ')">\uD83D\uDCCB Copy</button>' + batch.simText + '</div></div></div>';
+  });
+  el.innerHTML = html;
+}
+
+function copySIMBatch(idx) {
+  var text = state.batches[idx].simText;
+  navigator.clipboard.writeText(text).then(function() {
+    var btn = document.getElementById("simOutput" + idx).querySelector(".copy-btn");
+    btn.textContent = "\u2713 Copied";
+    setTimeout(function() { btn.textContent = "\uD83D\uDCCB Copy"; }, 2000);
+  });
+}
+
+function copyField(elementId) {
+  var el = document.getElementById(elementId);
+  if (!el) return;
+  var text = el.textContent.trim();
+  navigator.clipboard.writeText(text).then(function() {
+    var btn = el.nextElementSibling;
+    if (btn) { btn.textContent = "\u2713 Copied"; setTimeout(function() { btn.textContent = "\uD83D\uDCCB Copy"; }, 2000); }
+  });
+}
+
+function downloadLEFormBatch(idx) {
+  var batch = state.batches[idx];
+  var wb = XLSX.utils.book_new();
+  var leSheet = [["Legal Entity Name"]];
+  batch.data.forEach(function(le) { leSheet.push([le.name]); });
+  var ws1 = XLSX.utils.aoa_to_sheet(leSheet);
+  ws1["!cols"] = [{ wch: 40 }];
+  XLSX.utils.book_append_sheet(wb, ws1, "Legal Entities");
+  var firstLE = (batch.data[0] && batch.data[0].name) || "MLE";
+  var dateStr = new Date().toISOString().slice(0, 10);
+  var suffix = state.batches.length > 1 ? "_Batch" + batch.batchNum : "";
+  XLSX.writeFile(wb, "AB_LE_Form_" + firstLE.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 30) + suffix + "_" + dateStr + ".xlsx");
+}
+
+function renderStep() {
+  var el = document.getElementById("stepContent");
+  if (state.step === 0) renderInput(el);
+  else if (state.step === 1) renderReview(el);
+  else renderOutput(el);
+}
+
+render();
+</script>
+</body>
+</html>
