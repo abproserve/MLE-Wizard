@@ -241,45 +241,35 @@ function renderReview(el) {
 }
 
 function buildBatches() {
-  // Step 1: Group LEs by admin email
-  var emailGroups = {};
-  state.leData.forEach(function(le) {
-    var key = le.email || "unknown";
-    if (!emailGroups[key]) emailGroups[key] = [];
-    emailGroups[key].push(le);
-  });
-  var emails = Object.keys(emailGroups);
+  // Chunk all LEs into batches of BATCH_SIZE (no splitting by admin email)
   var batches = [];
+  var allEmails = state.adminEmails.join(", ");
 
-  // Step 2: For each email group, chunk into batches of BATCH_SIZE
-  emails.forEach(function(email) {
-    var group = emailGroups[email];
-    for (var i = 0; i < group.length; i += BATCH_SIZE) {
-      var chunk = group.slice(i, i + BATCH_SIZE);
-      var leNames = chunk.map(function(le) { return le.name; }).join(", ");
-      var autoIncs = Array.from(new Set(chunk.map(function(e) { return e.autoIncrease; })));
-      var autoLabel = autoIncs.length === 1 ? autoIncs[0].toUpperCase() : "See individual LEs";
-      var pts = Array.from(new Set(chunk.map(function(e) { return e.paymentTerms; }).filter(Boolean)));
-      var lines = [];
-      lines.push("LE('s) Created: " + leNames);
-      lines.push("");
-      chunk.forEach(function(le) {
-        lines.push("   " + le.name + " --  Requested ($) LOC: $" + Number(le.loc).toLocaleString());
-      });
-      if (pts.length > 0) lines.push("   Net " + pts[0] + " Payment Terms");
-      lines.push("   Eligible for auto increase LOC? " + autoLabel);
-      lines.push("   Please follow up with @" + state.aeAlias + " if any other additional details are required");
-      batches.push({ data: chunk, simText: lines.join("\n"), batchNum: batches.length + 1, adminEmail: email });
-    }
-  });
+  for (var i = 0; i < state.leData.length; i += BATCH_SIZE) {
+    var chunk = state.leData.slice(i, i + BATCH_SIZE);
+    var leNames = chunk.map(function(le) { return le.name; }).join(", ");
+    var autoIncs = Array.from(new Set(chunk.map(function(e) { return e.autoIncrease; })));
+    var autoLabel = autoIncs.length === 1 ? autoIncs[0].toUpperCase() : "See individual LEs";
+    var pts = Array.from(new Set(chunk.map(function(e) { return e.paymentTerms; }).filter(Boolean)));
+    var lines = [];
+    lines.push("LE('s) Created: " + leNames);
+    lines.push("Admin Email(s): " + allEmails);
+    lines.push("");
+    chunk.forEach(function(le) {
+      lines.push("   " + le.name + " --  Requested ($) LOC: $" + Number(le.loc).toLocaleString());
+    });
+    if (pts.length > 0) lines.push("   Net " + pts[0] + " Payment Terms");
+    lines.push("   Eligible for auto increase LOC? " + autoLabel);
+    lines.push("   Please follow up with @" + state.aeAlias + " if any other additional details are required");
+    batches.push({ data: chunk, simText: lines.join("\n"), batchNum: batches.length + 1, adminEmails: allEmails });
+  }
   state.batches = batches;
 }
 
 function renderOutput(el) {
   var totalBatches = state.batches.length;
-  var multiEmail = state.adminEmails.length > 1;
   var html = '<div class="success-banner"><div class="icon">\uD83C\uDF89</div><div><strong>MLE Request Ready</strong> \u2014 ';
-  if (totalBatches > 1) html += totalBatches + ' batches generated' + (multiEmail ? ' (split by admin email)' : '') + '. Download each file and copy each SIM text.';
+  if (totalBatches > 1) html += totalBatches + ' batches generated (' + BATCH_SIZE + ' LEs max per batch). Download each file and copy each SIM text.';
   else html += 'Download the LE form and copy the SIM text below.';
   html += '</div></div>';
   html += '<div style="background:#F0F7FF;border:1px solid #B3D4FC;border-radius:6px;padding:14px 18px;margin-bottom:20px;font-size:14px;">' +
@@ -292,7 +282,6 @@ function renderOutput(el) {
     html += '<div style="' + (idx > 0 ? 'margin-top:32px;padding-top:24px;border-top:2px solid #E0E0E0;' : '') + '">';
     if (totalBatches > 1) {
       html += '<h3 style="font-size:17px;margin-bottom:4px;color:#E47911;">\uD83D\uDCE6 Batch ' + batch.batchNum + ' of ' + totalBatches + ' (' + batch.data.length + ' LEs)</h3>';
-      html += '<div style="color:#666;font-size:13px;margin-bottom:12px;">Admin: ' + batch.adminEmail + '</div>';
     }
     html += '<div style="margin-bottom:18px;"><h3 style="font-size:15px;margin-bottom:8px;">Download Populated LE Form' + batchLabel + '</h3>' +
       '<p style="color:#666;font-size:13px;margin-bottom:10px;">AB LE Form with Legal Entity names pre-filled.</p>' +
