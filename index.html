@@ -119,10 +119,21 @@ function renderInput(el) {
 
 function renderPreviewTable() {
   var rows = state.leData.map(function(le, i) {
-    return "<tr><td>" + (i+1) + "</td><td>" + le.name + "</td><td>" + le.email + "</td><td>$" + Number(le.loc).toLocaleString() + "</td><td>" + (le.paymentTerms ? "Net " + le.paymentTerms : "—") + "</td><td>" + le.autoIncrease + "</td><td>" + le.marketplace + "</td></tr>";
+    var ownershipLabel = "";
+    if (le.legOwnership) {
+      var ov = le.legOwnership.toLowerCase();
+      if (ov.includes("individual")) ownershipLabel = '<span style="background:#E8F5E9;color:#2E7D32;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">Individual</span>';
+      else if (ov.includes("parent") || ov.includes("root") || ov.includes("wholly owned")) ownershipLabel = '<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">Parent</span>';
+      else ownershipLabel = le.legOwnership;
+    } else if (le.loc && Number(le.loc) > 0) {
+      ownershipLabel = '<span style="background:#FFF3E0;color:#E65100;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;">⚠ Missing</span>';
+    } else {
+      ownershipLabel = "—";
+    }
+    return "<tr><td>" + (i+1) + "</td><td>" + le.name + "</td><td>" + le.email + "</td><td>$" + Number(le.loc).toLocaleString() + "</td><td>" + (le.paymentTerms ? "Net " + le.paymentTerms : "—") + "</td><td>" + le.autoIncrease + "</td><td>" + ownershipLabel + "</td><td>" + le.marketplace + "</td></tr>";
   }).join("");
   return '<div style="margin-top:18px;"><h3 style="font-size:15px;margin-bottom:6px;">\uD83D\uDCCB Parsed ' + state.leData.length + ' Legal Entit' + (state.leData.length === 1 ? "y" : "ies") + '</h3>' +
-    '<div style="overflow-x:auto;"><table class="le-table"><thead><tr><th>#</th><th>Legal Entity Name</th><th>Admin Email</th><th>LOC</th><th>Net Terms</th><th>Auto Increase</th><th>Marketplace</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+    '<div style="overflow-x:auto;"><table class="le-table"><thead><tr><th>#</th><th>Legal Entity Name</th><th>Admin Email</th><th>LOC</th><th>Net Terms</th><th>Auto Increase</th><th>Ownership</th><th>Marketplace</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
 }
 
 function parseMLEFile(file) {
@@ -148,6 +159,7 @@ function parseMLEFile(file) {
             else if (cell.includes("auto increase") || cell.includes("eligible to auto")) colMap.autoIncrease = ci;
             else if (cell.includes("marketplace")) colMap.marketplace = ci;
             else if (cell.includes("pbi")) colMap.pbi = ci;
+            else if (cell.includes("leg ownership") || cell.includes("ownership model")) colMap.legOwnership = ci;
           });
           if (colMap.loc === undefined) {
             row.forEach(function(cell, ci) {
@@ -200,7 +212,7 @@ function parseMLEFile(file) {
         var pbi = String(dr[colMap.pbi] || "").trim();
         var rawPt = colMap.paymentTerms !== undefined ? String(dr[colMap.paymentTerms] || "").trim() : "";
         var pt = rawPt.replace(/net\s*/gi, "").trim();
-        entries.push({ name: name, email: email, loc: loc || "0", autoIncrease: autoInc.toLowerCase().startsWith("y") ? "Yes" : "No", marketplace: mkt, pbi: pbi, paymentTerms: pt });
+        entries.push({ name: name, email: email, loc: loc || "0", autoIncrease: autoInc.toLowerCase().startsWith("y") ? "Yes" : "No", marketplace: mkt, pbi: pbi, paymentTerms: pt, legOwnership: colMap.legOwnership !== undefined ? String(dr[colMap.legOwnership] || "").trim() : "" });
         if (email) email.split(",").forEach(function(e) { var t = e.trim(); if (t) emails.add(t); });
       }
       if (entries.length === 0) { alert("No legal entities found in the file."); return; }
@@ -223,6 +235,18 @@ function validateInput() {
   var fg = document.getElementById("fg-alias");
   if (!alias) { fg.classList.add("has-error"); valid = false; } else { fg.classList.remove("has-error"); state.aeAlias = alias; }
   if (!state.leData.length) { document.getElementById("err-file").style.display = "block"; valid = false; }
+  // Validate LEG Ownership Model is present when LOC > 0
+  var missingOwnership = state.leData.filter(function(le) {
+    return le.loc && Number(le.loc) > 0 && !le.legOwnership;
+  });
+  if (missingOwnership.length > 0) {
+    var errEl = document.getElementById("err-file");
+    if (errEl) {
+      errEl.style.display = "block";
+      errEl.textContent = "LEG Ownership Model is required for LEs with a Line of Credit. Missing for: " + missingOwnership.map(function(le) { return le.name; }).join(", ");
+    }
+    valid = false;
+  }
   return valid;
 }
 
@@ -254,6 +278,16 @@ function buildBatches() {
     var lines = [];
     lines.push("LE('s) Created: " + leNames);
     lines.push("Admin Email(s): " + allEmails);
+    // LEG Ownership Model line
+    var ownershipValues = Array.from(new Set(chunk.map(function(le) { return le.legOwnership; }).filter(Boolean)));
+    if (ownershipValues.length > 0) {
+      var ownershipVal = ownershipValues[0].toLowerCase();
+      if (ownershipVal.includes("individual")) {
+        lines.push("MLE accounts (LEGs) individually owned and managed. Individual leg will be responsible for the payment of the invoices");
+      } else if (ownershipVal.includes("parent") || ownershipVal.includes("root") || ownershipVal.includes("wholly owned")) {
+        lines.push("MLE owned and managed by the root account. Parent company to be responsible for the payment of the invoices");
+      }
+    }
     lines.push("");
     chunk.forEach(function(le) {
       lines.push("   " + le.name + " --  Requested ($) LOC: $" + Number(le.loc).toLocaleString());
